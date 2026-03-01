@@ -1,0 +1,731 @@
+{
+  "info": {
+    "_postman_id": "4f2a4aa7-631f-4e10-b0e8-384ad6b76e84",
+    "name": "Pool Taxi UZ - Presentation Flow (Light Cars)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Presentation-ready Uzbekistan flow with clear folders: setup, client, light-car driver, client requests, dispatch, and client payment summary."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "fromCityId",
+      "value": "11111111-1111-1111-1111-111111111111"
+    },
+    {
+      "key": "toCityId",
+      "value": "22222222-2222-2222-2222-222222222222"
+    },
+    {
+      "key": "laneId",
+      "value": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"
+    },
+    {
+      "key": "pickupRegionId",
+      "value": ""
+    },
+    {
+      "key": "dropoffRegionId",
+      "value": ""
+    },
+    {
+      "key": "dropoffDistrictId",
+      "value": ""
+    },
+    {
+      "key": "riderId",
+      "value": ""
+    },
+    {
+      "key": "driverId",
+      "value": ""
+    },
+    {
+      "key": "rideRequestId1",
+      "value": ""
+    },
+    {
+      "key": "rideRequestId2",
+      "value": ""
+    },
+    {
+      "key": "rideRequestId3",
+      "value": ""
+    },
+    {
+      "key": "tripId",
+      "value": ""
+    },
+    {
+      "key": "desiredTime1",
+      "value": "2027-03-05T18:00:00Z"
+    },
+    {
+      "key": "desiredTime2",
+      "value": "2027-03-05T18:20:00Z"
+    },
+    {
+      "key": "desiredTime3",
+      "value": "2027-03-05T18:40:00Z"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Uzbekistan Setup",
+      "item": [
+        {
+          "name": "Get Uzbekistan Regions (capture Andijon/Toshkent)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/uz/regions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "uz",
+                "regions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const regions = pm.response.json();",
+                  "const pickup = regions.find(r => (r.nameEn || '').toLowerCase().includes('andijan')) || regions.find(r => (r.nameUz || '').toLowerCase().includes('andijon'));",
+                  "const dropoff = regions.find(r => (r.nameEn || '').toLowerCase().includes('tashkent city')) || regions.find(r => (r.nameUz || '').toLowerCase().includes('toshkent sh'));",
+                  "pm.expect(pickup, 'Andijon region missing').to.not.eql(undefined);",
+                  "pm.expect(dropoff, 'Toshkent city region missing').to.not.eql(undefined);",
+                  "pm.collectionVariables.set('pickupRegionId', pickup.id);",
+                  "pm.collectionVariables.set('dropoffRegionId', dropoff.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Tashkent Districts (capture dropoffDistrictId)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/uz/regions/{{dropoffRegionId}}/districts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "uz",
+                "regions",
+                "{{dropoffRegionId}}",
+                "districts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const districts = pm.response.json();",
+                  "const selected = districts.find(d => (d.nameUz || '').toLowerCase().includes('yunusobod')) || districts[0];",
+                  "pm.expect(selected, 'No district found for Toshkent').to.not.eql(undefined);",
+                  "pm.collectionVariables.set('dropoffDistrictId', selected.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Lanes (capture Andijan->Tashkent lane)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/lanes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "lanes"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const lanes = pm.response.json();",
+                  "const lane = lanes.find(l => l.fromCityId === pm.collectionVariables.get('fromCityId') && l.toCityId === pm.collectionVariables.get('toCityId')) || lanes[0];",
+                  "pm.expect(lane, 'No lane found').to.not.eql(undefined);",
+                  "pm.collectionVariables.set('laneId', lane.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Client Profiles",
+      "item": [
+        {
+          "name": "Create Client (Rider)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Bekzod Rasulov\",\n  \"phone\": \"+998901234567\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/riders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "riders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('riderId', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Client",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/riders/{{riderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "riders",
+                "{{riderId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Driver Profiles (Light Cars)",
+      "item": [
+        {
+          "name": "Create Driver (SEDAN only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Akmal Haydarov\",\n  \"phone\": \"+998901110010\",\n  \"active\": true,\n  \"vehicleCapacity\": 4,\n  \"carType\": \"SEDAN\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/drivers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "drivers"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('driverId', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign Driver Lane",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"laneIds\": [\"{{laneId}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/drivers/{{driverId}}/lanes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "drivers",
+                "{{driverId}}",
+                "lanes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Driver",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/drivers/{{driverId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "drivers",
+                "{{driverId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Client Ride Requests",
+      "item": [
+        {
+          "name": "Create Request #1 (client perspective)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"riderId\": \"{{riderId}}\",\n  \"laneId\": \"{{laneId}}\",\n  \"pickupAddress\": \"Andijan, Bobur kochasi 10\",\n  \"pickupRegionId\": \"{{pickupRegionId}}\",\n  \"pickupStreet\": \"Bobur kochasi\",\n  \"pickupAddressType\": \"STREET\",\n  \"dropoffAddress\": \"Tashkent, Amir Temur kochasi 20\",\n  \"dropoffRegionId\": \"{{dropoffRegionId}}\",\n  \"dropoffDistrictId\": \"{{dropoffDistrictId}}\",\n  \"dropoffStreet\": \"Amir Temur kochasi\",\n  \"dropoffAddressType\": \"STREET\",\n  \"desiredDepartureTime\": \"{{desiredTime1}}\",\n  \"seats\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ride-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ride-requests"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('rideRequestId1', body.rideRequestId);",
+                  "pm.test('request is pending', function () { pm.expect(body.status).to.eql('PENDING_POOL'); });",
+                  "pm.test('fare exists', function () { pm.expect(body.fareAmountUzs).to.be.a('number'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Request #2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"riderId\": \"{{riderId}}\",\n  \"laneId\": \"{{laneId}}\",\n  \"pickupAddress\": \"Andijan, Navoi kochasi 1\",\n  \"pickupRegionId\": \"{{pickupRegionId}}\",\n  \"pickupStreet\": \"Navoi kochasi\",\n  \"pickupAddressType\": \"STREET\",\n  \"dropoffAddress\": \"Tashkent, Chilonzor 5\",\n  \"dropoffRegionId\": \"{{dropoffRegionId}}\",\n  \"dropoffDistrictId\": \"{{dropoffDistrictId}}\",\n  \"dropoffStreet\": \"Chilonzor\",\n  \"dropoffAddressType\": \"STREET\",\n  \"desiredDepartureTime\": \"{{desiredTime2}}\",\n  \"seats\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ride-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ride-requests"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('rideRequestId2', body.rideRequestId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Request #3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"riderId\": \"{{riderId}}\",\n  \"laneId\": \"{{laneId}}\",\n  \"pickupAddress\": \"Andijan, Mustaqillik 12\",\n  \"pickupRegionId\": \"{{pickupRegionId}}\",\n  \"pickupStreet\": \"Mustaqillik kochasi\",\n  \"pickupAddressType\": \"STREET\",\n  \"dropoffAddress\": \"Tashkent, Yunusobod 8\",\n  \"dropoffRegionId\": \"{{dropoffRegionId}}\",\n  \"dropoffDistrictId\": \"{{dropoffDistrictId}}\",\n  \"dropoffStreet\": \"Yunusobod\",\n  \"dropoffAddressType\": \"STREET\",\n  \"desiredDepartureTime\": \"{{desiredTime3}}\",\n  \"seats\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ride-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ride-requests"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('rideRequestId3', body.rideRequestId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Request #1 Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ride-requests/{{rideRequestId1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ride-requests",
+                "{{rideRequestId1}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Driver Dispatch & Trip",
+      "item": [
+        {
+          "name": "Driver Open Requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/drivers/{{driverId}}/open-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "drivers",
+                "{{driverId}}",
+                "open-requests"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Accept Request #1",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/drivers/{{driverId}}/ride-requests/{{rideRequestId1}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "drivers",
+                "{{driverId}}",
+                "ride-requests",
+                "{{rideRequestId1}}",
+                "accept"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.tripId) { pm.collectionVariables.set('tripId', body.tripId); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept Request #2",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/drivers/{{driverId}}/ride-requests/{{rideRequestId2}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "drivers",
+                "{{driverId}}",
+                "ride-requests",
+                "{{rideRequestId2}}",
+                "accept"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.tripId) { pm.collectionVariables.set('tripId', body.tripId); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept Request #3 (trip should confirm)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/drivers/{{driverId}}/ride-requests/{{rideRequestId3}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "drivers",
+                "{{driverId}}",
+                "ride-requests",
+                "{{rideRequestId3}}",
+                "accept"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.tripId) { pm.collectionVariables.set('tripId', body.tripId); }",
+                  "pm.test('trip confirmed', function(){ pm.expect(body.status).to.eql('CONFIRMED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Trip",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Start Trip",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driverId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "start"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Complete Trip",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"{{driverId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/{{tripId}}/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "{{tripId}}",
+                "complete"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Client Dashboard",
+      "item": [
+        {
+          "name": "Client Requests Summary (includes total paid)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/riders/{{riderId}}/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "riders",
+                "{{riderId}}",
+                "requests"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('contains totals', function(){ pm.expect(body.totalQuotedAmountUzs).to.be.a('number'); pm.expect(body.totalCompletedAmountUzs).to.be.a('number'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
